@@ -312,6 +312,18 @@ bool init() {
     return initialize_locked();
 }
 
+void shutdown() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (stub_page != nullptr) {
+        VirtualFree(stub_page, 0, MEM_RELEASE);
+        stub_page = nullptr;
+    }
+    for (auto& e : entries) {
+        e.stub = nullptr;
+    }
+    g_ready = false;
+}
+
 std::uint32_t number(syscall_id id) {
     const auto index = static_cast<int>(id);
     if (index < 0 || index >= entry_count) {
