@@ -394,4 +394,15 @@ dr_probe probe_debug_register_visibility() {
     }
     return result;
 }
+
+nt_result hide_current_thread_from_debugger() {
+    const auto status = nt::invoke(
+        nt::syscall_id::set_information_thread,
+        reinterpret_cast<std::uint64_t>(nt::current_thread()),
+        static_cast<std::uint64_t>(nt::thread_information_class::hide_from_debugger),
+        0,
+        0,
+        0);
+    return { status, 0 };
+}
 }
