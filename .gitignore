@@ -1,0 +1,17 @@
+# build output
+build/
+out/
+bin/
+obj/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+.vs/
+*.user
+*.vcxproj.user
+*.sln.docstates
+
+# local scratch and logs
+_scratch/
+*.log
+scyllakilla_report.txt
