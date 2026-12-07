@@ -247,4 +247,16 @@ nt_result query_debug_flags() {
     return { status, flags };
 }
 
+nt_result query_parent_pid() {
+    nt::process_basic_information info{};
+    const auto status = nt::invoke(
+        nt::syscall_id::query_information_process,
+        reinterpret_cast<std::uint64_t>(nt::current_process()),
+        static_cast<std::uint64_t>(nt::process_information_class::basic_information),
+        reinterpret_cast<std::uint64_t>(&info),
+        sizeof(info),
+        0);
+    return { status, info.inherited_from_unique_process_id };
+}
+
 }
