@@ -38,4 +38,22 @@ struct private_image {
     bool hook_data_name = false;
     bool hook_export_name = false;
 };
+
+struct report_entry {
+    std::string name;
+    std::string raw;
+    std::string hooked;
+    bool mismatch = false;
+};
+
+struct report {
+    bool syscall_ready = false;
+    std::string syscall_error;
+    bool debugger_present = false;
+    bool scyllahide_present = false;
+    bool instrumentation_callback_cleared = false;
+    std::vector<report_entry> entries;
+    std::vector<std::string> notes;
+    std::string text() const;
+};
 }
