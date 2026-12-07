@@ -146,5 +146,44 @@ bool module_range(HMODULE module, std::uint64_t& base, std::uint64_t& end) {
     end = base + nt->OptionalHeader.SizeOfImage;
     return true;
 }
+
+struct scanned_api {
+    const wchar_t* module;
+    const char* name;
+};
+
+const scanned_api scan_list[] = {
+    { L"ntdll.dll", "NtSetInformationThread" },
+    { L"ntdll.dll", "NtQuerySystemInformation" },
+    { L"ntdll.dll", "NtQueryInformationProcess" },
+    { L"ntdll.dll", "NtSetInformationProcess" },
+    { L"ntdll.dll", "NtQueryObject" },
+    { L"ntdll.dll", "NtYieldExecution" },
+    { L"ntdll.dll", "NtGetContextThread" },
+    { L"ntdll.dll", "NtSetContextThread" },
+    { L"ntdll.dll", "NtClose" },
+    { L"ntdll.dll", "NtDuplicateObject" },
+    { L"ntdll.dll", "NtSetDebugFilterState" },
+    { L"ntdll.dll", "NtCreateThread" },
+    { L"ntdll.dll", "NtCreateThreadEx" },
+    { L"ntdll.dll", "NtQuerySystemTime" },
+    { L"ntdll.dll", "NtQueryPerformanceCounter" },
+    { L"ntdll.dll", "NtResumeThread" },
+    { L"ntdll.dll", "NtOpenFile" },
+    { L"ntdll.dll", "NtCreateSection" },
+    { L"ntdll.dll", "NtMapViewOfSection" },
+    { L"ntdll.dll", "NtContinue" },
+    { L"ntdll.dll", "KiUserExceptionDispatcher" },
+    { L"kernelbase.dll", "GetTickCount" },
+    { L"kernelbase.dll", "GetTickCount64" },
+    { L"kernelbase.dll", "GetLocalTime" },
+    { L"kernelbase.dll", "GetSystemTime" },
+    { L"kernelbase.dll", "OutputDebugStringA" },
+    { L"win32u.dll", "NtUserFindWindowEx" },
+    { L"win32u.dll", "NtUserBuildHwndList" },
+    { L"win32u.dll", "NtUserQueryWindow" },
+    { L"win32u.dll", "NtUserGetForegroundWindow" },
+    { L"win32u.dll", "NtUserBlockInput" },
+};
 }
 }
