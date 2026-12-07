@@ -14,4 +14,3 @@ CMakeUserPresets.json
 # local scratch and logs
 _scratch/
 *.log
-scyllakilla_report.txt
