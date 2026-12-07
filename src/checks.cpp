@@ -259,4 +259,28 @@ nt_result query_parent_pid() {
     return { status, info.inherited_from_unique_process_id };
 }
 
+nt_result query_thread_debug_registers(debug_registers* registers) {
+    if (registers == nullptr) {
+        return { nt::status_invalid_parameter, 0 };
+    }
+    CONTEXT context{};
+    context.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+    const auto status = nt::invoke(
+        nt::syscall_id::get_context_thread,
+        reinterpret_cast<std::uint64_t>(nt::current_thread()),
+        reinterpret_cast<std::uint64_t>(&context),
+        0,
+        0,
+        0);
+    if (status == nt::status_success) {
+        registers->dr0 = context.Dr0;
+        registers->dr1 = context.Dr1;
+        registers->dr2 = context.Dr2;
+        registers->dr3 = context.Dr3;
+        registers->dr6 = context.Dr6;
+        registers->dr7 = context.Dr7;
+    }
+    return { status, 0 };
+}
+
 }
