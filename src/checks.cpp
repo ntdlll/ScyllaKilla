@@ -235,4 +235,16 @@ nt_result query_debug_object() {
     return { status, reinterpret_cast<std::uint64_t>(object) };
 }
 
+nt_result query_debug_flags() {
+    ULONG flags = 0;
+    const auto status = nt::invoke(
+        nt::syscall_id::query_information_process,
+        reinterpret_cast<std::uint64_t>(nt::current_process()),
+        static_cast<std::uint64_t>(nt::process_information_class::debug_flags),
+        reinterpret_cast<std::uint64_t>(&flags),
+        sizeof(flags),
+        0);
+    return { status, flags };
+}
+
 }
