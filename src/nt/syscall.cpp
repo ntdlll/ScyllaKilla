@@ -154,6 +154,11 @@ std::uint32_t ssn_from_mapped(const disk_mapping& mapping, const char* name) {
     if (function == nullptr) {
         return 0;
     }
+    const auto rva = static_cast<std::uint32_t>(function - info.base);
+    const auto export_rva = info.nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
+    if (rva >= export_rva && rva < export_rva + info.export_size) {
+        return 0; // fyi this is a forwarded export and not a syscall stub
+    }
     return read_clean_ssn(function);
 }
 
