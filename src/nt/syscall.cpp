@@ -85,6 +85,56 @@ std::uint8_t* find_export(const header_info& info, const char* name) {
     return nullptr;
 }
 
+struct disk_mapping {
+    HANDLE file = INVALID_HANDLE_VALUE;
+    HANDLE section = nullptr;
+    void* view = nullptr;
+
+    ~disk_mapping() {
+        if (view != nullptr) {
+            UnmapViewOfFile(view);
+        }
+        if (section != nullptr) {
+            CloseHandle(section);
+        }
+        if (file != INVALID_HANDLE_VALUE) {
+            CloseHandle(file);
+        }
+    }
+};
+
+bool map_ntdll(disk_mapping& mapping) {
+    wchar_t system_dir[MAX_PATH];
+    if (GetSystemDirectoryW(system_dir, MAX_PATH) == 0) {
+        return false;
+    }
+    wchar_t path[MAX_PATH * 2];
+    if (swprintf_s(path, L"%ls\\ntdll.dll", system_dir) < 0) {
+        return false;
+    }
+    mapping.file = CreateFileW(path,
+                               GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr,
+                               OPEN_EXISTING,
+                               FILE_ATTRIBUTE_NORMAL,
+                               nullptr);
+    if (mapping.file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    mapping.section = CreateFileMappingW(mapping.file,
+                                         nullptr,
+                                         PAGE_READONLY | SEC_IMAGE_NO_EXECUTE,
+                                         0,
+                                         0,
+                                         nullptr);
+    if (mapping.section == nullptr) {
+        return false;
+    }
+    mapping.view = MapViewOfFile(mapping.section, FILE_MAP_READ, 0, 0, 0);
+    return mapping.view != nullptr;
+}
+
 }
 }
 }
