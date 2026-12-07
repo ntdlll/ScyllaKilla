@@ -201,6 +201,34 @@ fn_nt_query_information_process query_information_process_api() {
         GetProcAddress(module, "NtQueryInformationProcess"));
 }
 
+struct clock_sample {
+    std::uint64_t tick_delta = 0;
+    std::uint64_t rdtsc_delta = 0;
+    bool valid = false;
+};
+
+clock_sample sample_clocks() {
+    clock_sample sample;
+    HMODULE module = GetModuleHandleW(L"kernelbase.dll");
+    if (module == nullptr) {
+        return sample;
+    }
+    using fn_get_tick_count64 = ULONGLONG(WINAPI*)();
+    auto get_tick_count64 = reinterpret_cast<fn_get_tick_count64>(GetProcAddress(module, "GetTickCount64"));
+    if (get_tick_count64 == nullptr) {
+        return sample;
+    }
+    const auto tick_start = get_tick_count64();
+    const auto rdtsc_start = __rdtsc();
+    Sleep(100);
+    const auto tick_end = get_tick_count64();
+    const auto rdtsc_end = __rdtsc();
+    sample.tick_delta = tick_end - tick_start;
+    sample.rdtsc_delta = rdtsc_end - rdtsc_start;
+    sample.valid = true;
+    return sample;
+}
+
 }
 
 bool init() {
