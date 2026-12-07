@@ -57,5 +57,94 @@ std::string narrow_ascii(const wchar_t* text) {
     }
     return out;
 }
+
+bool executable_protect(DWORD protect) {
+    switch (protect & 0xFF) {
+    case PAGE_EXECUTE:
+    case PAGE_EXECUTE_READ:
+    case PAGE_EXECUTE_READWRITE:
+    case PAGE_EXECUTE_WRITECOPY:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool readable_protect(DWORD protect) {
+    switch (protect & 0xFF) {
+    case PAGE_READONLY:
+    case PAGE_READWRITE:
+    case PAGE_WRITECOPY:
+    case PAGE_EXECUTE_READ:
+    case PAGE_EXECUTE_READWRITE:
+    case PAGE_EXECUTE_WRITECOPY:
+        return true;
+    default:
+        return false;
+    }
+}
+
+std::uint64_t allocation_size(std::uintptr_t base) {
+    std::uint64_t total = 0;
+    auto address = base;
+    while (total < 0x4000000) {
+        MEMORY_BASIC_INFORMATION info{};
+        if (VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info)) == 0) {
+            break;
+        }
+        if (reinterpret_cast<std::uintptr_t>(info.AllocationBase) != base) {
+            break;
+        }
+        total += info.RegionSize;
+        const auto next = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
+        if (next <= address) {
+            break;
+        }
+        address = next;
+    }
+    return total;
+}
+
+bool is_headerless(std::uintptr_t base, std::uint64_t size) {
+    if (size < 0x200) {
+        return false;
+    }
+    std::uint8_t page[0x1000]{};
+    const auto count = static_cast<std::size_t>(std::min<std::uint64_t>(size, sizeof(page)));
+    std::memcpy(page, reinterpret_cast<const void*>(base), count);
+    if (page[0] == 'M' && page[1] == 'Z') {
+        return false;
+    }
+    return std::all_of(page, page + count, [](std::uint8_t value) { return value == 0; });
+}
+
+bool contains_ascii(std::uintptr_t base, std::uint64_t size, const char* needle) {
+    const auto length = std::strlen(needle);
+    if (length == 0) {
+        return false;
+    }
+    const auto limit = static_cast<std::size_t>(std::min<std::uint64_t>(size, 0x400000));
+    const auto begin = reinterpret_cast<const std::uint8_t*>(base);
+    const auto end = begin + limit;
+    const auto first = reinterpret_cast<const std::uint8_t*>(needle);
+    return std::search(begin, end, first, first + length) != end;
+}
+
+bool module_range(HMODULE module, std::uint64_t& base, std::uint64_t& end) {
+    if (module == nullptr) {
+        return false;
+    }
+    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(module);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) {
+        return false;
+    }
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<std::uint8_t*>(module) + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) {
+        return false;
+    }
+    base = reinterpret_cast<std::uint64_t>(module);
+    end = base + nt->OptionalHeader.SizeOfImage;
+    return true;
+}
 }
 }
