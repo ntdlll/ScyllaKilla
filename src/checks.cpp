@@ -311,4 +311,87 @@ nt_result query_thread_debug_registers(debug_registers* registers) {
     return { status, 0 };
 }
 
+struct dr_probe {
+    bool ok = false;
+    debug_registers raw{};
+    debug_registers hooked{};
+    std::string note;
+};
+
+std::string format_registers(const debug_registers& registers) {
+    return "dr0=" + hex_value(registers.dr0) +
+        " dr1=" + hex_value(registers.dr1) +
+        " dr2=" + hex_value(registers.dr2) +
+        " dr3=" + hex_value(registers.dr3) +
+        " dr6=" + hex_value(registers.dr6) +
+        " dr7=" + hex_value(registers.dr7);
+}
+
+dr_probe probe_debug_register_visibility() {
+    dr_probe result;
+
+    debug_registers saved{};
+    if (query_thread_debug_registers(&saved).status != nt::status_success) {
+        result.note = "could not save debug registers";
+        return result;
+    }
+
+    CONTEXT set_context{};
+    set_context.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+    // point dr0 at a function that already ran and will not run again
+    set_context.Dr0 = reinterpret_cast<DWORD64>(&query_debug_flags);
+    set_context.Dr7 = 0x1;
+
+    const auto set_status = nt::invoke(
+        nt::syscall_id::set_context_thread,
+        reinterpret_cast<std::uint64_t>(nt::current_thread()),
+        reinterpret_cast<std::uint64_t>(&set_context),
+        0,
+        0,
+        0);
+    if (set_status != nt::status_success) {
+        result.note = "could not set debug registers";
+        return result;
+    }
+
+    debug_registers raw{};
+    const auto raw_status = query_thread_debug_registers(&raw);
+
+    CONTEXT hooked_context{};
+    hooked_context.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+    const bool hooked_ok = GetThreadContext(GetCurrentThread(), &hooked_context) != 0;
+
+    // restore the registers that were present before the probe
+    CONTEXT restore{};
+    restore.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+    restore.Dr0 = saved.dr0;
+    restore.Dr1 = saved.dr1;
+    restore.Dr2 = saved.dr2;
+    restore.Dr3 = saved.dr3;
+    restore.Dr6 = saved.dr6;
+    restore.Dr7 = saved.dr7;
+    nt::invoke(
+        nt::syscall_id::set_context_thread,
+        reinterpret_cast<std::uint64_t>(nt::current_thread()),
+        reinterpret_cast<std::uint64_t>(&restore),
+        0,
+        0,
+        0);
+
+    result.ok = raw_status.status == nt::status_success && hooked_ok;
+    result.raw = raw;
+    {
+        CONTEXT& context = hooked_context;
+        result.hooked.dr0 = context.Dr0;
+        result.hooked.dr1 = context.Dr1;
+        result.hooked.dr2 = context.Dr2;
+        result.hooked.dr3 = context.Dr3;
+        result.hooked.dr6 = context.Dr6;
+        result.hooked.dr7 = context.Dr7;
+    }
+    if (!result.ok) {
+        result.note = "debug register probe failed";
+    }
+    return result;
+}
 }
