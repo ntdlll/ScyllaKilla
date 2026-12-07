@@ -259,6 +259,58 @@ bool create_stubs() {
     FlushInstructionCache(GetCurrentProcess(), stub_page, page_size);
     return true;
 }
+
+bool initialize_locked() {
+    if (g_ready) {
+        return true;
+    }
+    g_error.clear();
+
+    HMODULE ntdll_module = GetModuleHandleW(L"ntdll.dll");
+    if (ntdll_module == nullptr) {
+        g_error = "ntdll isn't loaded";
+        return false;
+    }
+
+    header_info memory_info;
+    if (!read_headers(reinterpret_cast<std::uint8_t*>(ntdll_module), memory_info)) {
+        g_error = "couldn't parse ntdll headers";
+        return false;
+    }
+
+    disk_mapping mapping;
+    const bool mapped = map_ntdll(mapping);
+
+    for (int i = 0; i < entry_count; ++i) {
+        std::uint32_t ssn = 0;
+        if (mapped) {
+            ssn = ssn_from_mapped(mapping, names[i]);
+        }
+        if (ssn == 0) {
+            auto function = find_export(memory_info, names[i]);
+            if (function != nullptr) {
+                ssn = read_clean_ssn(function);
+            }
+        }
+        if (ssn == 0) {
+            ssn = ssn_from_memory_neighbor(memory_info, names[i]);
+        }
+        if (ssn == 0) {
+            g_error = std::string("could not resolve ") + names[i];
+            return false;
+        }
+        entries[i].number = ssn;
+    }
+
+    return create_stubs();
 }
+
+}
+
+bool init() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return initialize_locked();
+}
+
 }
 }
