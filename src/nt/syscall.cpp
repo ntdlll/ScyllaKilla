@@ -162,6 +162,77 @@ std::uint32_t ssn_from_mapped(const disk_mapping& mapping, const char* name) {
     return read_clean_ssn(function);
 }
 
+std::uint32_t ssn_from_memory_neighbor(const header_info& info, const char* name) {
+    auto target = find_export(info, name);
+    if (target == nullptr) {
+        return 0;
+    }
+
+    std::vector<std::uint64_t> addresses;
+    auto name_table = reinterpret_cast<std::uint32_t*>(info.base + info.exports->AddressOfNames);
+    auto ordinal_table = reinterpret_cast<std::uint16_t*>(info.base + info.exports->AddressOfNameOrdinals);
+    auto function_table = reinterpret_cast<std::uint32_t*>(info.base + info.exports->AddressOfFunctions);
+
+    for (std::uint32_t i = 0; i < info.exports->NumberOfNames; ++i) {
+        auto candidate = reinterpret_cast<const char*>(info.base + name_table[i]);
+        const bool nt_name = candidate[0] == 'N' && candidate[1] == 't';
+        const bool zw_name = candidate[0] == 'Z' && candidate[1] == 'w';
+        if (!nt_name && !zw_name) {
+            continue;
+        }
+        const auto ordinal = ordinal_table[i];
+        if (ordinal >= info.exports->NumberOfFunctions) {
+            continue;
+        }
+        addresses.push_back(reinterpret_cast<std::uint64_t>(info.base + function_table[ordinal]));
+    }
+
+    std::sort(addresses.begin(), addresses.end());
+    addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
+    const auto target_address = reinterpret_cast<std::uint64_t>(target);
+    const auto found = std::lower_bound(addresses.begin(), addresses.end(), target_address);
+    if (found == addresses.end() || *found != target_address) {
+        return 0;
+    }
+    const auto target_index = static_cast<std::int64_t>(found - addresses.begin());
+
+    struct known_entry {
+        std::int64_t index = 0;
+        std::uint32_t ssn = 0;
+    };
+    std::vector<known_entry> known;
+    for (std::int64_t i = 0; i < static_cast<std::int64_t>(addresses.size()); ++i) {
+        const auto ssn = read_clean_ssn(reinterpret_cast<const std::uint8_t*>(addresses[static_cast<std::size_t>(i)]));
+        if (ssn != 0) {
+            known.push_back({i, ssn});
+        }
+    }
+    if (known.empty()) {
+        return 0;
+    }
+
+    const known_entry* best = nullptr;
+    std::int64_t best_distance = 0x7FFFFFFF;
+    for (const auto& candidate : known) {
+        const auto distance = candidate.index > target_index
+            ? candidate.index - target_index
+            : target_index - candidate.index;
+        if (distance < best_distance) {
+            best_distance = distance;
+            best = &candidate;
+        }
+    }
+    if (best == nullptr || best_distance > 64) {
+        return 0;
+    }
+
+    const auto computed = static_cast<std::int64_t>(best->ssn) + (target_index - best->index);
+    if (computed <= 0 || computed > 0x1000) {
+        return 0;
+    }
+    return static_cast<std::uint32_t>(computed);
+}
+
 }
 }
 }
