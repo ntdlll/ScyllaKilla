@@ -56,4 +56,20 @@ struct report {
     std::vector<std::string> notes;
     std::string text() const;
 };
+
+bool init();
+void shutdown();
+
+nt_result query_debug_port();
+nt_result query_debug_object();
+nt_result query_debug_flags();
+nt_result query_parent_pid();
+nt_result query_thread_debug_registers(debug_registers* registers);
+nt_result hide_current_thread_from_debugger();
+bool remove_instrumentation_callback();
+
+std::vector<hook_hit> scan_inline_hooks();
+std::vector<private_image> scan_private_images();
+
+report run_checks();
 }
