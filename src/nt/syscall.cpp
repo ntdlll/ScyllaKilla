@@ -233,6 +233,32 @@ std::uint32_t ssn_from_memory_neighbor(const header_info& info, const char* name
     return static_cast<std::uint32_t>(computed);
 }
 
+bool create_stubs() {
+    stub_page = VirtualAlloc(nullptr, page_size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (stub_page == nullptr) {
+        g_error = "syscall stub allocation failed";
+        return false;
+    }
+
+    auto bytes = static_cast<std::uint8_t*>(stub_page);
+    for (int i = 0; i < entry_count; ++i) {
+        auto stub = bytes + (static_cast<std::size_t>(i) * stub_size);
+        stub[0] = 0x4C; // mov r10, rcx
+        stub[1] = 0x8B;
+        stub[2] = 0xD1;
+        stub[3] = 0xB8; // mov eax, imm32
+        std::memcpy(stub + 4, &entries[i].number, sizeof(entries[i].number));
+        stub[8] = 0x0F; // syscall
+        stub[9] = 0x05;
+        stub[10] = 0xC3; // ret
+        entries[i].stub = stub;
+    }
+
+    DWORD old_protect = 0;
+    VirtualProtect(stub_page, page_size, PAGE_EXECUTE_READ, &old_protect);
+    FlushInstructionCache(GetCurrentProcess(), stub_page, page_size);
+    return true;
+}
 }
 }
 }
