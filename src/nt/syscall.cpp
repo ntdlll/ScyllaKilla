@@ -312,5 +312,36 @@ bool init() {
     return initialize_locked();
 }
 
+std::uint32_t number(syscall_id id) {
+    const auto index = static_cast<int>(id);
+    if (index < 0 || index >= entry_count) {
+        return 0;
+    }
+    return entries[index].number;
+}
+
+std::uint32_t invoke(syscall_id id,
+                     std::uint64_t a1,
+                     std::uint64_t a2,
+                     std::uint64_t a3,
+                     std::uint64_t a4,
+                     std::uint64_t a5) {
+    const auto index = static_cast<int>(id);
+    if (index < 0 || index >= entry_count || entries[index].stub == nullptr) {
+        return status_unsuccessful;
+    }
+    using stub_fn = std::uint32_t(__fastcall*)(std::uint64_t,
+                                               std::uint64_t,
+                                               std::uint64_t,
+                                               std::uint64_t,
+                                               std::uint64_t);
+    const auto fn = reinterpret_cast<stub_fn>(entries[index].stub);
+    return fn(a1, a2, a3, a4, a5);
+}
+
+const std::string& error() {
+    return g_error;
+}
+
 }
 }
