@@ -223,4 +223,16 @@ nt_result query_debug_port() {
     return { status, port };
 }
 
+nt_result query_debug_object() {
+    HANDLE object = nullptr;
+    const auto status = nt::invoke(
+        nt::syscall_id::query_information_process,
+        reinterpret_cast<std::uint64_t>(nt::current_process()),
+        static_cast<std::uint64_t>(nt::process_information_class::debug_object_handle),
+        reinterpret_cast<std::uint64_t>(&object),
+        sizeof(object),
+        0);
+    return { status, reinterpret_cast<std::uint64_t>(object) };
+}
+
 }
