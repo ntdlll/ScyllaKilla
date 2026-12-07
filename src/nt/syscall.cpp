@@ -85,6 +85,16 @@ std::uint8_t* find_export(const header_info& info, const char* name) {
     return nullptr;
 }
 
+std::uint32_t read_clean_ssn(const std::uint8_t* p) {
+    // mov r10, rcx -> mov eax, imm32 -> syscall; ret
+    if (p[0] == 0x4C && p[1] == 0x8B && p[2] == 0xD1 && p[3] == 0xB8) {
+        std::uint32_t ssn = 0;
+        std::memcpy(&ssn, p + 4, sizeof(ssn));
+        return ssn;
+    }
+    return 0;
+}
+
 struct disk_mapping {
     HANDLE file = INVALID_HANDLE_VALUE;
     HANDLE section = nullptr;
@@ -133,6 +143,18 @@ bool map_ntdll(disk_mapping& mapping) {
     }
     mapping.view = MapViewOfFile(mapping.section, FILE_MAP_READ, 0, 0, 0);
     return mapping.view != nullptr;
+}
+
+std::uint32_t ssn_from_mapped(const disk_mapping& mapping, const char* name) {
+    header_info info;
+    if (!read_headers(reinterpret_cast<std::uint8_t*>(mapping.view), info)) {
+        return 0;
+    }
+    auto function = find_export(info, name);
+    if (function == nullptr) {
+        return 0;
+    }
+    return read_clean_ssn(function);
 }
 
 }
