@@ -185,5 +185,42 @@ const scanned_api scan_list[] = {
     { L"win32u.dll", "NtUserGetForegroundWindow" },
     { L"win32u.dll", "NtUserBlockInput" },
 };
+
+using fn_nt_query_information_process = std::uint32_t(NTAPI*)(HANDLE,
+                                                              std::uint32_t,
+                                                              void*,
+                                                              std::uint32_t,
+                                                              std::uint32_t*);
+
+fn_nt_query_information_process query_information_process_api() {
+    HMODULE module = GetModuleHandleW(L"ntdll.dll");
+    if (module == nullptr) {
+        return nullptr;
+    }
+    return reinterpret_cast<fn_nt_query_information_process>(
+        GetProcAddress(module, "NtQueryInformationProcess"));
 }
+
+}
+
+bool init() {
+    return nt::init();
+}
+
+void shutdown() {
+    nt::shutdown();
+}
+
+nt_result query_debug_port() {
+    std::uint64_t port = 0;
+    const auto status = nt::invoke(
+        nt::syscall_id::query_information_process,
+        reinterpret_cast<std::uint64_t>(nt::current_process()),
+        static_cast<std::uint64_t>(nt::process_information_class::debug_port),
+        reinterpret_cast<std::uint64_t>(&port),
+        sizeof(port),
+        0);
+    return { status, port };
+}
+
 }
