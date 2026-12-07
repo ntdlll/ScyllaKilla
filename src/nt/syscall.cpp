@@ -38,6 +38,36 @@ const char* const names[entry_count] = {
     "NtQuerySystemInformation",
 };
 
+struct header_info {
+    std::uint8_t* base = nullptr;
+    IMAGE_NT_HEADERS* nt = nullptr;
+    IMAGE_EXPORT_DIRECTORY* exports = nullptr;
+    std::uint32_t export_size = 0;
+};
+
+bool read_headers(std::uint8_t* base, header_info& info) {
+    if (base == nullptr) {
+        return false;
+    }
+    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) {
+        return false;
+    }
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) {
+        return false;
+    }
+    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    if (dir.VirtualAddress == 0 || dir.Size == 0) {
+        return false;
+    }
+    info.base = base;
+    info.nt = nt;
+    info.exports = reinterpret_cast<IMAGE_EXPORT_DIRECTORY*>(base + dir.VirtualAddress);
+    info.export_size = dir.Size;
+    return true;
+}
+
 }
 }
 }
