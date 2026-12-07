@@ -68,6 +68,23 @@ bool read_headers(std::uint8_t* base, header_info& info) {
     return true;
 }
 
+std::uint8_t* find_export(const header_info& info, const char* name) {
+    auto name_table = reinterpret_cast<std::uint32_t*>(info.base + info.exports->AddressOfNames);
+    auto ordinal_table = reinterpret_cast<std::uint16_t*>(info.base + info.exports->AddressOfNameOrdinals);
+    auto function_table = reinterpret_cast<std::uint32_t*>(info.base + info.exports->AddressOfFunctions);
+    for (std::uint32_t i = 0; i < info.exports->NumberOfNames; ++i) {
+        auto candidate = reinterpret_cast<const char*>(info.base + name_table[i]);
+        if (std::strcmp(candidate, name) == 0) {
+            const auto ordinal = ordinal_table[i];
+            if (ordinal >= info.exports->NumberOfFunctions) {
+                return nullptr;
+            }
+            return info.base + function_table[ordinal];
+        }
+    }
+    return nullptr;
+}
+
 }
 }
 }
