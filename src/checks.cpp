@@ -485,4 +485,50 @@ std::vector<hook_hit> scan_inline_hooks() {
     }
     return hits;
 }
+
+std::vector<private_image> scan_private_images() {
+    std::vector<private_image> images;
+    SYSTEM_INFO system_info{};
+    GetSystemInfo(&system_info);
+    auto address = reinterpret_cast<std::uintptr_t>(system_info.lpMinimumApplicationAddress);
+    const auto maximum = reinterpret_cast<std::uintptr_t>(system_info.lpMaximumApplicationAddress);
+    std::vector<std::uintptr_t> seen;
+
+    while (address < maximum) {
+        MEMORY_BASIC_INFORMATION info{};
+        if (VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info)) == 0) {
+            break;
+        }
+        const auto next = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
+        if (info.State == MEM_COMMIT &&
+            info.Type == MEM_PRIVATE &&
+            readable_protect(info.Protect) &&
+            executable_protect(info.Protect) &&
+            (info.Protect & PAGE_GUARD) == 0) {
+            const auto base = reinterpret_cast<std::uintptr_t>(info.AllocationBase);
+            if (std::find(seen.begin(), seen.end(), base) == seen.end()) {
+                seen.push_back(base);
+                const auto size = allocation_size(base);
+                if (size >= 0x1000 && size <= 0x4000000) {
+                    private_image image;
+                    image.base = base;
+                    image.size = size;
+                    image.protect = info.Protect;
+                    image.rwx = (info.Protect & 0xFF) == PAGE_EXECUTE_READWRITE;
+                    image.headerless = is_headerless(base, size);
+                    image.hook_data_name = contains_ascii(base, size, "HookDllData");
+                    image.hook_export_name = contains_ascii(base, size, "HookedNtQueryInformationProcess");
+                    if (image.hook_data_name || image.hook_export_name ||
+                        (image.rwx && image.headerless && size >= 0x8000)) {
+                        images.push_back(image);
+                    }
+                }
+            }
+        }
+        if (next <= address) {
+            break;
+        }
+        address = next;
+    }
+    return images;
 }
