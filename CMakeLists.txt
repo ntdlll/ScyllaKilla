@@ -17,6 +17,11 @@ if (MSVC)
 endif()
 
 add_executable(scyllakilla_harness tests/harness/main.cpp)
+
+if (WIN32)
+    target_sources(scyllakilla_harness PRIVATE tests/harness/harness.rc)
+endif()
+
 target_link_libraries(scyllakilla_harness PRIVATE scyllakilla)
 
 if (MSVC)
