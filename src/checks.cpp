@@ -420,4 +420,62 @@ bool remove_instrumentation_callback() {
         0);
     return status == nt::status_success;
 }
+
+std::vector<hook_hit> scan_inline_hooks() {
+    std::vector<hook_hit> hits;
+    for (const auto& api : scan_list) {
+        HMODULE module = GetModuleHandleW(api.module);
+        if (module == nullptr) {
+            continue;
+        }
+        auto function = reinterpret_cast<std::uint8_t*>(GetProcAddress(module, api.name));
+        if (function == nullptr) {
+            continue;
+        }
+        std::uint8_t bytes[16]{};
+        std::memcpy(bytes, function, sizeof(bytes));
+
+        bool hooked = false;
+        std::uint64_t target = 0;
+        const auto address = reinterpret_cast<std::uint64_t>(function);
+
+        if (bytes[0] == 0x90 && bytes[1] == 0xFF && bytes[2] == 0x25 && bytes[3] == 0 &&
+            bytes[4] == 0 && bytes[5] == 0 && bytes[6] == 0) {
+            std::memcpy(&target, bytes + 7, sizeof(target));
+            hooked = true;
+        } else if (bytes[0] == 0xFF && bytes[1] == 0x25 && bytes[2] == 0 && bytes[3] == 0 &&
+                   bytes[4] == 0 && bytes[5] == 0) {
+            std::memcpy(&target, bytes + 6, sizeof(target));
+            hooked = true;
+        } else if (std::strcmp(api.name, "KiUserExceptionDispatcher") == 0 &&
+                   bytes[0] == 0xEB && bytes[1] == 0xEB) {
+            std::memcpy(&target, bytes + 2, sizeof(target));
+            hooked = true;
+        } else if (bytes[0] == 0xE9) {
+            std::int32_t relative = 0;
+            std::memcpy(&relative, bytes + 1, sizeof(relative));
+            target = address + 5 + static_cast<std::int64_t>(relative);
+            hooked = true;
+        }
+
+        if (!hooked) {
+            continue;
+        }
+
+        hook_hit hit;
+        hit.module = narrow_ascii(api.module);
+        hit.function = api.name;
+        hit.address = address;
+        hit.target = target;
+
+        MEMORY_BASIC_INFORMATION info{};
+        if (VirtualQuery(reinterpret_cast<void*>(target), &info, sizeof(info)) != 0) {
+            hit.private_target =
+                info.State == MEM_COMMIT && info.Type == MEM_PRIVATE && executable_protect(info.Protect);
+            hit.image_target = info.Type == MEM_IMAGE;
+        }
+        hits.push_back(hit);
+    }
+    return hits;
+}
 }
