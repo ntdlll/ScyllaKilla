@@ -25,10 +25,7 @@ int wmain(int argc, wchar_t** argv) {
 
     sk::shutdown();
 
-    // suicide on detection to end the debug session
-    if (result.scyllahide_present) {
-        ExitProcess(0);
-    }
+    sk::kill_if_detected(result);
 
     return 0;
 }

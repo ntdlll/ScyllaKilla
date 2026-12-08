@@ -72,4 +72,6 @@ std::vector<hook_hit> scan_inline_hooks();
 std::vector<private_image> scan_private_images();
 
 report run_checks();
+
+void kill_if_detected(const report& result, std::uint32_t exit_code = 0);
 }

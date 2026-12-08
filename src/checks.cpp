@@ -745,4 +745,10 @@ report run_checks() {
     return result;
 }
 
+void kill_if_detected(const report& result, std::uint32_t exit_code) {
+    if (result.scyllahide_present) {
+        ExitProcess(exit_code);
+    }
+}
+
 }
