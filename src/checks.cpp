@@ -454,7 +454,14 @@ std::vector<hook_hit> scan_inline_hooks() {
         } else if (bytes[0] == 0xE9) {
             std::int32_t relative = 0;
             std::memcpy(&relative, bytes + 1, sizeof(relative));
-            target = address + 5 + static_cast<std::int64_t>(relative);
+            const auto candidate = address + 5 + static_cast<std::int64_t>(relative);
+            std::uint64_t module_base = 0;
+            std::uint64_t module_end = 0;
+            if (module_range(module, module_base, module_end) &&
+                candidate >= module_base && candidate < module_end) {
+                continue; // fyi this is an internal thunk, not a hook
+            }
+            target = candidate;
             hooked = true;
         }
 
