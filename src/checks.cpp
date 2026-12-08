@@ -405,4 +405,19 @@ nt_result hide_current_thread_from_debugger() {
         0);
     return { status, 0 };
 }
+
+bool remove_instrumentation_callback() {
+    nt::instrumentation_callback_information info{};
+    info.version = 0;
+    info.reserved = 0;
+    info.callback = nullptr;
+    const auto status = nt::invoke(
+        nt::syscall_id::set_information_process,
+        reinterpret_cast<std::uint64_t>(nt::current_process()),
+        static_cast<std::uint64_t>(nt::process_information_class::instrumentation_callback),
+        reinterpret_cast<std::uint64_t>(&info),
+        sizeof(info),
+        0);
+    return status == nt::status_success;
+}
 }
