@@ -664,7 +664,16 @@ report run_checks() {
               dr_result.ok ? format_registers(dr_result.hooked) : "n/a",
               dr_mismatch);
 
+    const auto clocks = sample_clocks();
+    const bool time_frozen = clocks.valid && clocks.tick_delta < 10 && clocks.rdtsc_delta > 10000000;
+
     result.notes.push_back("debug object handle values are compared by presence");
+
+    std::ostringstream time_note;
+    time_note << "clock tick delta=" << clocks.tick_delta
+              << " rdtsc delta=" << clocks.rdtsc_delta
+              << (time_frozen ? " frozen" : "");
+    result.notes.push_back(time_note.str());
 
     return result;
 }
