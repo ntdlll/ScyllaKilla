@@ -615,6 +615,15 @@ report run_checks() {
 
     result.instrumentation_callback_cleared = remove_instrumentation_callback();
 
+    const auto dr_result = probe_debug_register_visibility();
+    const bool dr_mismatch = dr_result.ok &&
+        (dr_result.raw.dr0 != dr_result.hooked.dr0 ||
+         dr_result.raw.dr1 != dr_result.hooked.dr1 ||
+         dr_result.raw.dr2 != dr_result.hooked.dr2 ||
+         dr_result.raw.dr3 != dr_result.hooked.dr3 ||
+         dr_result.raw.dr6 != dr_result.hooked.dr6 ||
+         dr_result.raw.dr7 != dr_result.hooked.dr7);
+
     const bool port_mismatch = qip != nullptr &&
         (raw_port.status != hooked_port.status || raw_port.value != hooked_port.value);
     const bool object_mismatch = qip != nullptr &&
@@ -647,6 +656,11 @@ report run_checks() {
               status_text(raw_parent.status) + " value=" + hex_value(raw_parent.value),
               qip != nullptr ? status_text(hooked_parent.status) + " value=" + hex_value(hooked_parent.value) : "n/a",
               parent_mismatch);
+
+    add_entry("debug registers",
+              dr_result.ok ? format_registers(dr_result.raw) : dr_result.note,
+              dr_result.ok ? format_registers(dr_result.hooked) : "n/a",
+              dr_mismatch);
 
     return result;
 }
