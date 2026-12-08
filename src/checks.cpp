@@ -626,8 +626,10 @@ report run_checks() {
 
     const bool port_mismatch = qip != nullptr &&
         (raw_port.status != hooked_port.status || raw_port.value != hooked_port.value);
+    // it's possible that handle values can change per query so we compare presence not the exact value
     const bool object_mismatch = qip != nullptr &&
-        (raw_object.status != hooked_object.status || raw_object.value != hooked_object.value);
+        (raw_object.status != hooked_object.status ||
+         ((raw_object.value != 0) != (hooked_object.value != 0)));
     const bool flags_mismatch = qip != nullptr &&
         (raw_flags.status != hooked_flags.status || raw_flags.value != hooked_flags.value);
     const bool parent_mismatch = qip != nullptr &&
@@ -661,6 +663,8 @@ report run_checks() {
               dr_result.ok ? format_registers(dr_result.raw) : dr_result.note,
               dr_result.ok ? format_registers(dr_result.hooked) : "n/a",
               dr_mismatch);
+
+    result.notes.push_back("debug object handle values are compared by presence");
 
     return result;
 }
