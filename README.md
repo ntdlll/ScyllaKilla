@@ -41,6 +41,25 @@ scyllakilla_harness.exe --wait 5000
 
 when hide is detected the harness kills the process which ends the debug session in x64dbg
 
+## demo
+
+hide hidden on the left - killa catching it on the right
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="assets/hide_hidden.png"><img src="assets/hide_hidden.png" alt="hide hidden" width="100%"></a>
+      <br>
+      hide hidden
+    </td>
+    <td align="center" width="50%">
+      <a href="assets/killa_catch.png"><img src="assets/killa_catch.png" alt="killa catch" width="100%"></a>
+      <br>
+      killa catch
+    </td>
+  </tr>
+</table>
+
 ## work in progress
 
 yes yes i get it, we all know by now that titanhide stomps on userland libraries because its a kernel driver but this repo is meant to stay a userland library. keep in mind that this is a work in progress and a lot of additional changes will be made. im not insinuating that killa is the end all & be all for anti-anti debug tools. regarding titanhide & co; ill do something different. for now killa remains a fun project and will remain a userland library
