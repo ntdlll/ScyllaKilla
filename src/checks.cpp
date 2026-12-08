@@ -634,6 +634,7 @@ report run_checks() {
         (raw_flags.status != hooked_flags.status || raw_flags.value != hooked_flags.value);
     const bool parent_mismatch = qip != nullptr &&
         (raw_parent.status != hooked_parent.status || raw_parent.value != hooked_parent.value);
+    const bool any_mismatch = port_mismatch || object_mismatch || flags_mismatch || parent_mismatch || dr_mismatch;
 
     auto add_entry = [&result](const char* name,
                                std::string raw,
@@ -701,6 +702,32 @@ report run_checks() {
         result.notes.push_back(note.str());
     }
 
+    result.debugger_present =
+        (raw_port.status == nt::status_success && raw_port.value != 0) ||
+        (raw_object.status == nt::status_success && raw_object.value != 0) ||
+        (raw_flags.status == nt::status_success && raw_flags.value == 0);
+
+    result.scyllahide_present = any_mismatch || private_hook || private_signature || time_frozen;
+
+    const char* syscall_names[] = {
+        "NtQueryInformationProcess",
+        "NtSetInformationProcess",
+        "NtGetContextThread",
+        "NtSetContextThread",
+        "NtSetInformationThread",
+        "NtQuerySystemInformation",
+    };
+    std::ostringstream ssn_note;
+    ssn_note << "ssn";
+    for (std::size_t i = 0; i < sizeof(syscall_names) / sizeof(syscall_names[0]); ++i) {
+        ssn_note << " " << syscall_names[i] << "=" << nt::number(static_cast<nt::syscall_id>(i));
+    }
+    result.notes.push_back(ssn_note.str());
+
+    if (qip == nullptr) {
+        result.notes.push_back("the hooked query api ntqueryinformationprocess is unavailable");
+    }
+
     result.notes.push_back("debug object handle values are compared by presence");
 
     std::ostringstream time_note;
@@ -709,6 +736,13 @@ report run_checks() {
               << (time_frozen ? " frozen" : "");
     result.notes.push_back(time_note.str());
 
+    std::ostringstream verdict;
+    verdict << "private hooks=" << private_hook_count
+            << " private signature=" << (private_signature ? "yes" : "no")
+            << " api mismatch=" << (any_mismatch ? "yes" : "no");
+    result.notes.push_back(verdict.str());
+
     return result;
 }
+
 }
