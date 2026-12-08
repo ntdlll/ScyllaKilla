@@ -667,6 +667,40 @@ report run_checks() {
     const auto clocks = sample_clocks();
     const bool time_frozen = clocks.valid && clocks.tick_delta < 10 && clocks.rdtsc_delta > 10000000;
 
+    const auto hooks = scan_inline_hooks();
+    const auto images = scan_private_images();
+
+    bool private_hook = false;
+    std::size_t private_hook_count = 0;
+    for (const auto& hook : hooks) {
+        if (hook.private_target) {
+            private_hook = true;
+            ++private_hook_count;
+        }
+        std::ostringstream note;
+        note << "hook " << hook.module << "!" << hook.function
+             << " target=" << hex_value(hook.target)
+             << (hook.private_target ? " private" : "")
+             << (hook.image_target ? " image" : "");
+        result.notes.push_back(note.str());
+    }
+
+    bool private_signature = false;
+    for (const auto& image : images) {
+        if (image.hook_data_name || image.hook_export_name) {
+            private_signature = true;
+        }
+        std::ostringstream note;
+        note << "private image base=" << hex_value(image.base)
+             << " size=" << hex_value(image.size)
+             << " protect=" << hex_value(image.protect)
+             << (image.rwx ? " rwx" : "")
+             << (image.headerless ? " headerless" : "")
+             << (image.hook_data_name ? " HookDllData" : "")
+             << (image.hook_export_name ? " HookedNtQueryInformationProcess" : "");
+        result.notes.push_back(note.str());
+    }
+
     result.notes.push_back("debug object handle values are compared by presence");
 
     std::ostringstream time_note;
