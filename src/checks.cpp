@@ -532,3 +532,31 @@ std::vector<private_image> scan_private_images() {
     }
     return images;
 }
+
+std::string report::text() const {
+    std::ostringstream os;
+    os << "scyllakilla report\n";
+    os << "syscall layer: " << (syscall_ready ? "ready" : "failed") << "\n";
+    if (!syscall_error.empty()) {
+        os << "syscall error: " << syscall_error << "\n";
+    }
+    os << "debugger present (kernel truth): " << bool_text(debugger_present) << "\n";
+    os << "scyllahide present: " << bool_text(scyllahide_present) << "\n";
+    os << "instrumentation callback cleared: " << bool_text(instrumentation_callback_cleared) << "\n\n";
+
+    os << std::left << std::setw(28) << "check" << "raw | hooked | mismatch\n";
+    for (const auto& entry : entries) {
+        os << std::left << std::setw(28) << entry.name
+           << entry.raw << " | " << entry.hooked << " | "
+           << (entry.mismatch ? "yes" : "no") << "\n";
+    }
+
+    if (!notes.empty()) {
+        os << "\nnotes\n";
+        for (const auto& note : notes) {
+            os << "  " << note << "\n";
+        }
+    }
+    return os.str();
+}
+}
