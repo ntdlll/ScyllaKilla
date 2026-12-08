@@ -559,4 +559,95 @@ std::string report::text() const {
     }
     return os.str();
 }
+
+report run_checks() {
+    report result;
+    result.syscall_ready = nt::init();
+    if (!result.syscall_ready) {
+        result.syscall_error = nt::error();
+        return result;
+    }
+
+    const auto raw_port = query_debug_port();
+    const auto raw_object = query_debug_object();
+    const auto raw_flags = query_debug_flags();
+    const auto raw_parent = query_parent_pid();
+
+    const auto qip = query_information_process_api();
+    nt_result hooked_port{ nt::status_unsuccessful, 0 };
+    nt_result hooked_object{ nt::status_unsuccessful, 0 };
+    nt_result hooked_flags{ nt::status_unsuccessful, 0 };
+    nt_result hooked_parent{ nt::status_unsuccessful, 0 };
+
+    if (qip != nullptr) {
+        std::uint64_t port = 0;
+        auto status = qip(nt::current_process(),
+                          static_cast<std::uint32_t>(nt::process_information_class::debug_port),
+                          &port,
+                          sizeof(port),
+                          nullptr);
+        hooked_port = { status, port };
+
+        HANDLE object = nullptr;
+        status = qip(nt::current_process(),
+                     static_cast<std::uint32_t>(nt::process_information_class::debug_object_handle),
+                     &object,
+                     sizeof(object),
+                     nullptr);
+        hooked_object = { status, reinterpret_cast<std::uint64_t>(object) };
+
+        ULONG flags = 0;
+        status = qip(nt::current_process(),
+                     static_cast<std::uint32_t>(nt::process_information_class::debug_flags),
+                     &flags,
+                     sizeof(flags),
+                     nullptr);
+        hooked_flags = { status, flags };
+
+        nt::process_basic_information info{};
+        status = qip(nt::current_process(),
+                     static_cast<std::uint32_t>(nt::process_information_class::basic_information),
+                     &info,
+                     sizeof(info),
+                     nullptr);
+        hooked_parent = { status, info.inherited_from_unique_process_id };
+    }
+
+    result.instrumentation_callback_cleared = remove_instrumentation_callback();
+
+    const bool port_mismatch = qip != nullptr &&
+        (raw_port.status != hooked_port.status || raw_port.value != hooked_port.value);
+    const bool object_mismatch = qip != nullptr &&
+        (raw_object.status != hooked_object.status || raw_object.value != hooked_object.value);
+    const bool flags_mismatch = qip != nullptr &&
+        (raw_flags.status != hooked_flags.status || raw_flags.value != hooked_flags.value);
+    const bool parent_mismatch = qip != nullptr &&
+        (raw_parent.status != hooked_parent.status || raw_parent.value != hooked_parent.value);
+
+    auto add_entry = [&result](const char* name,
+                               std::string raw,
+                               std::string hooked,
+                               bool mismatch) {
+        result.entries.push_back({ name, std::move(raw), std::move(hooked), mismatch });
+    };
+
+    add_entry("debug port",
+              status_text(raw_port.status) + " value=" + hex_value(raw_port.value),
+              qip != nullptr ? status_text(hooked_port.status) + " value=" + hex_value(hooked_port.value) : "n/a",
+              port_mismatch);
+    add_entry("debug object handle",
+              status_text(raw_object.status) + " value=" + hex_value(raw_object.value),
+              qip != nullptr ? status_text(hooked_object.status) + " value=" + hex_value(hooked_object.value) : "n/a",
+              object_mismatch);
+    add_entry("debug flags",
+              status_text(raw_flags.status) + " value=" + hex_value(raw_flags.value),
+              qip != nullptr ? status_text(hooked_flags.status) + " value=" + hex_value(hooked_flags.value) : "n/a",
+              flags_mismatch);
+    add_entry("parent pid",
+              status_text(raw_parent.status) + " value=" + hex_value(raw_parent.value),
+              qip != nullptr ? status_text(hooked_parent.status) + " value=" + hex_value(hooked_parent.value) : "n/a",
+              parent_mismatch);
+
+    return result;
+}
 }
